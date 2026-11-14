@@ -26,10 +26,12 @@ const ingestWorker = new Worker<IngestJobData>(
       await setIngestProgress(address, "pricing", "Pricing portfolio assets via Jupiter...");
       const result = await ingestWallet(address, { force });
 
-      await setIngestProgress(address, "scoring", "Computing asset risk parameters...");
-      // In Stage 3, risk scoring algorithm executes here
+      await setIngestProgress(address, "scoring", "Computing deterministic risk score...");
 
-      await setIngestProgress(address, "done", "Portfolio ingestion complete.");
+      const scoreLabel = result.score
+        ? `Score: ${result.score.total} (Band ${result.score.band})`
+        : "Portfolio ingestion complete.";
+      await setIngestProgress(address, "done", scoreLabel);
       return result;
     } catch (err) {
       await setIngestProgress(address, "failed", "Ingestion failed after provider retries.");

@@ -3,6 +3,8 @@ import { HeliusClient, DasAsset } from "./helius";
 import { getPrices, WRAPPED_SOL_MINT } from "./price";
 import { prisma } from "./prisma";
 import { getRedis } from "./redis";
+import { scoreSnapshot, ScoreResult } from "./score/v1";
+import { Prisma } from "@prisma/client";
 
 export class InvalidAddressError extends Error {
   constructor(address: string) {
@@ -47,6 +49,8 @@ export interface IngestResult {
       valueUsd: number;
     };
   };
+  score: ScoreResult | null;
+  scoreStatus: string;
 }
 
 const IDEMPOTENCY_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
@@ -56,7 +60,8 @@ const DUST_THRESHOLD_USD = 0.01;
 /**
  * Ingests a Solana wallet: fetches SOL and SPL tokens from Helius DAS,
  * normalizes decimals, prices assets via Jupiter/Redis, classifies dust,
- * aggregates overflow beyond top 200, and persists a Snapshot in Neon Postgres.
+ * computes deterministic risk score v1, aggregates overflow beyond top 200,
+ * and persists a Snapshot + Score in Neon Postgres.
  */
 export async function ingestWallet(
   address: string,
@@ -143,7 +148,6 @@ export async function ingestWallet(
 
   // SPL Tokens from DAS
   for (const asset of assetsData.assets) {
-    // We only process fungible assets or tokens with token_info
     const tokenInfo = asset.token_info;
     if (!tokenInfo) continue;
 
@@ -155,7 +159,6 @@ export async function ingestWallet(
     if (amount <= 0) continue;
 
     const mint = asset.id;
-    // Skip if already added as native SOL
     if (mint === WRAPPED_SOL_MINT && solAmount > 0) continue;
 
     const symbol =
@@ -274,7 +277,25 @@ export async function ingestWallet(
   // Current slot estimate (or default)
   const slot = BigInt(348920112);
 
-  // 9. Persist in PostgreSQL in a single atomic transaction
+  // 9. Compute Deterministic Risk Score v1
+  const scoreResult = scoreSnapshot({
+    totalUsd,
+    pricedPct,
+    holdings: interimHoldings.map((h) => ({
+      mint: h.mint,
+      symbol: h.symbol,
+      name: h.name,
+      amount: h.amount,
+      valueUsd: h.valueUsd,
+      isDust: h.isDust,
+    })),
+    other: {
+      count: otherCount,
+      valueUsd: otherValueUsd,
+    },
+  });
+
+  // 10. Persist in PostgreSQL in a single atomic transaction
   let snapshotId = `snap_${Date.now()}`;
   try {
     const txResult = await prisma.$transaction(async (tx) => {
@@ -321,13 +342,30 @@ export async function ingestWallet(
         });
       }
 
+      // Persist Score if successfully scored
+      if (scoreResult.status === "scored") {
+        await tx.score.create({
+          data: {
+            snapshotId: snapshot.id,
+            scoreVersion: scoreResult.scoreVersion,
+            total: scoreResult.total,
+            band: scoreResult.band,
+            concentration: Math.round(scoreResult.subscores.concentration),
+            liquidity: Math.round(scoreResult.subscores.liquidity),
+            composition: Math.round(scoreResult.subscores.composition),
+            quality: Math.round(scoreResult.subscores.quality),
+            stability: Math.round(scoreResult.subscores.stability),
+            drivers: scoreResult.drivers as unknown as Prisma.InputJsonValue,
+          },
+        });
+      }
+
       return snapshot;
     });
 
     snapshotId = txResult.id;
   } catch (dbErr) {
     console.error("[ingest] Database transaction failed:", dbErr);
-    // Even if DB write fails, don't crash the user response; return live result
   }
 
   const result: IngestResult = {
@@ -346,9 +384,11 @@ export async function ingestWallet(
         valueUsd: otherValueUsd,
       },
     },
+    score: scoreResult.status === "scored" ? scoreResult : null,
+    scoreStatus: scoreResult.status,
   };
 
-  // 10. Cache JSON in Redis (TTL 10 min)
+  // 11. Cache JSON in Redis (TTL 10 min)
   const redis = getRedis();
   if (redis) {
     redis
@@ -392,6 +432,7 @@ async function findRecentSnapshot(
           orderBy: { takenAt: "desc" },
           take: 1,
           include: {
+            score: true,
             holdings: {
               where: { isDust: false },
               orderBy: { valueUsd: "desc" },
@@ -426,6 +467,26 @@ async function findRecentSnapshot(
         };
       });
 
+      let scoreObj: ScoreResult | null = null;
+      if (snap.score) {
+        scoreObj = {
+          status: "scored",
+          scoreVersion: snap.score.scoreVersion,
+          total: snap.score.total,
+          band: snap.score.band as unknown as any,
+          subscores: {
+            concentration: snap.score.concentration,
+            liquidity: snap.score.liquidity,
+            composition: snap.score.composition,
+            quality: snap.score.quality,
+            stability: snap.score.stability,
+          },
+          drivers: snap.score.drivers as unknown as any,
+          factors: {} as any,
+          rawInputs: {} as any,
+        };
+      }
+
       return {
         address,
         cached: true,
@@ -442,6 +503,8 @@ async function findRecentSnapshot(
             valueUsd: 0,
           },
         },
+        score: scoreObj,
+        scoreStatus: scoreObj ? "scored" : "pending",
       };
     }
   } catch (err) {

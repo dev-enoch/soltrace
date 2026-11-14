@@ -12,7 +12,6 @@ describe("ingestWallet", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(redisModule, "getRedis").mockReturnValue(null);
-    // Mock prisma to avoid calling live DB in unit tests
     vi.spyOn(prismaModule.prisma, "wallet", "get").mockReturnValue({
       findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({ id: "w_1", address: validAddress }),
@@ -24,6 +23,7 @@ describe("ingestWallet", () => {
         wallet: { upsert: vi.fn().mockResolvedValue({ id: "w_1" }) },
         snapshot: { create: vi.fn().mockResolvedValue({ id: "snap_1" }) },
         holding: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        score: { create: vi.fn().mockResolvedValue({ id: "score_1" }) },
       };
       return callback(mockTx as unknown as typeof prismaModule.prisma);
     });
@@ -54,6 +54,8 @@ describe("ingestWallet", () => {
     expect(res.snapshot.holdings[0].pct).toBe(100);
     expect(res.snapshot.other.count).toBe(0);
     expect(res.snapshot.pricedPct).toBe(100);
+    expect(res.score).not.toBeNull();
+    expect(res.scoreStatus).toBe("scored");
   });
 
   it("fixture 2: whale wallet with 3,000+ accounts and truncation flag", async () => {
@@ -102,7 +104,6 @@ describe("ingestWallet", () => {
       truncated: false,
       total: 2,
     });
-    // Prices are negligible (dust: valueUsd < 0.01)
     vi.spyOn(priceModule, "getPrices").mockResolvedValue(
       new Map([
         ["spam_1", 0.000001],
@@ -111,7 +112,7 @@ describe("ingestWallet", () => {
     );
 
     const res = await ingestWallet(validAddress);
-    expect(res.snapshot.holdings).toHaveLength(0); // All dust filtered out of top holdings
+    expect(res.snapshot.holdings).toHaveLength(0);
     expect(res.snapshot.other.count).toBe(2);
     expect(res.snapshot.other.valueUsd).toBe(0);
   });

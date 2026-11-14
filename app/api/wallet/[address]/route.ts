@@ -45,7 +45,7 @@ export async function GET(
     }
   }
 
-  // 3. Ingestion
+  // 3. Ingestion & Scoring
   try {
     const result = await ingestWallet(trimmed, { force });
 
@@ -53,8 +53,8 @@ export async function GET(
       address: result.address,
       cached: result.cached,
       snapshot: result.snapshot,
-      score: null,
-      scoreStatus: "pending",
+      score: result.score,
+      scoreStatus: result.scoreStatus,
     });
   } catch (err: unknown) {
     if (err instanceof InvalidAddressError) {
