@@ -469,11 +469,28 @@ async function findRecentSnapshot(
 
       let scoreObj: ScoreResult | null = null;
       if (snap.score) {
+        const recomputed = scoreSnapshot({
+          totalUsd: totalUsdNum,
+          pricedPct: snap.pricedPct,
+          holdings: snap.holdings.map((h) => ({
+            mint: h.mint,
+            symbol: h.symbol,
+            name: h.name,
+            amount: Number(h.amount),
+            valueUsd: h.valueUsd !== null ? Number(h.valueUsd) : null,
+            isDust: h.isDust,
+          })),
+          other: {
+            count: 0,
+            valueUsd: 0,
+          },
+        });
+
         scoreObj = {
           status: "scored",
           scoreVersion: snap.score.scoreVersion,
           total: snap.score.total,
-          band: snap.score.band as unknown as any,
+          band: snap.score.band as any,
           subscores: {
             concentration: snap.score.concentration,
             liquidity: snap.score.liquidity,
@@ -481,9 +498,9 @@ async function findRecentSnapshot(
             quality: snap.score.quality,
             stability: snap.score.stability,
           },
-          drivers: snap.score.drivers as unknown as any,
-          factors: {} as any,
-          rawInputs: {} as any,
+          drivers: (snap.score.drivers as unknown as any) || recomputed.drivers,
+          factors: recomputed.factors,
+          rawInputs: recomputed.rawInputs,
         };
       }
 
