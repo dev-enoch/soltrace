@@ -68,25 +68,123 @@ Fetches native SOL and SPL token balances via Helius DAS, normalizes decimals, c
 
 ---
 
-## 2. Risk Score (Staged for Stage 3)
+## 2. Deterministic Risk Score (v1.0.0)
 
 ### `GET /api/score/:address`
 
-Retrieves the 0–100 deterministic risk score.
+Retrieves the deterministic 0–100 risk score, 5 dimensional sub-scores, top 3 algorithmic drivers, and up to 30 historical score snapshots.
 
-#### Response (200 OK)
+#### Response (200 OK - Scored)
+```json
+{
+  "address": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+  "score": {
+    "scoreVersion": "1.0.0",
+    "total": 78,
+    "band": "B",
+    "subscores": {
+      "concentration": 70,
+      "liquidity": 85,
+      "composition": 75,
+      "quality": 82,
+      "stability": 80
+    },
+    "drivers": [
+      {
+        "factor": "c1",
+        "category": "concentration",
+        "impact": "positive",
+        "magnitude": 6.5,
+        "message": "Top holding represents 28.4% of portfolio value. Moderate concentration risk."
+      }
+    ],
+    "computedAt": "2026-11-26T14:00:00.000Z"
+  },
+  "scoreStatus": "scored",
+  "history": [
+    {
+      "snapshotId": "snap_1",
+      "takenAt": "2026-11-20T12:00:00.000Z",
+      "score": 76,
+      "band": "B"
+    }
+  ]
+}
+```
+
+#### Response (200 OK - Insufficient Data Guard)
+Returned when `< 60%` of portfolio value can be priced via verified DEX liquidity pools:
 ```json
 {
   "address": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
   "score": null,
-  "scoreStatus": "pending",
-  "message": "Stage 2 (Own the Data) active. Deterministic 0-100 risk scoring algorithm lands in Stage 3."
+  "scoreStatus": "insufficient_data",
+  "message": "Wallet has insufficient priced data to compute deterministic score.",
+  "history": []
 }
 ```
 
 ---
 
-## 3. System Observability & Health
+## 3. Dynamic Score Badge
+
+### `GET /api/badge/:address.png`
+
+Generates a dynamic 440×120 PNG image badge suitable for embedding in GitHub READMEs, websites, or social media.
+
+#### URL Variations
+- `/api/badge/:address.png`
+- `/api/badge/:address`
+
+#### Response
+- Content-Type: `image/png`
+- Renders wallet address (shortened), 0–100 score, and colored risk band badge (A=Emerald, B=Green, C=Amber, D=Orange, F=Red).
+
+---
+
+## 4. Executive Risk Narration
+
+### `POST /api/narrate`
+
+Generates 2–3 sentences of empirical, risk-focused commentary in Soltrace's voice using Google Gemini (`gemini-2.5-flash`), driven strictly by the pre-computed factor table. If Gemini is unreachable or unconfigured, gracefully falls back to a deterministic narration template.
+
+#### Request Body
+```json
+{
+  "address": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+  "total": 78,
+  "band": "B",
+  "subscores": {
+    "concentration": 70,
+    "liquidity": 85,
+    "composition": 75,
+    "quality": 82,
+    "stability": 80
+  },
+  "drivers": [
+    {
+      "factor": "c1",
+      "category": "concentration",
+      "impact": "positive",
+      "message": "Top holding represents 28.4% of portfolio value."
+    }
+  ]
+}
+```
+
+#### Response (200 OK)
+```json
+{
+  "narration": "Wallet scores 78/100 in Risk Band B. Top holding represents 28.4% of portfolio value with strong liquidity across Raydium and Orca pools. Primary vulnerability is concentration (70/100), while liquidity remains strongest (85/100).",
+  "model": "gemini-2.5-flash",
+  "generatedAt": "2026-11-26T14:00:00.000Z",
+  "fallback": false
+}
+```
+
+---
+
+## 5. System Observability & Health
 
 ### `GET /api/health`
 

@@ -2,7 +2,7 @@
 
 A portfolio risk terminal for Solana wallets. Soltrace provides deterministic risk evaluation, factor-by-factor portfolio breakdowns, and tracking for Solana holders without requiring wallet connections or signature approvals.
 
-> **Status (Stage 1: Stabilise)**: The application is running the Stage 1 stabilisation shell. In this stage, security isolation, lockfile consistency, address validation, and server-side RPC queries are live. The deterministic 0-100 risk engine and Helius DAS pipeline are actively scheduled for Stages 2 & 3.
+> **Status (Stage 3: Own the Number)**: The application is running the Stage 3 deterministic risk engine (v1.0.0). In this stage, a pure mathematical 0–100 risk scoring algorithm across 5 weighted dimensions (Concentration, Liquidity, Composition, Quality, Stability) is fully deployed alongside dynamic SVG/PNG embeddable score badges, auditable "Show the Math" raw inputs, and factor-driven Gemini narration.
 
 ---
 
@@ -13,9 +13,17 @@ A portfolio risk terminal for Solana wallets. Soltrace provides deterministic ri
                      │
                      │  Internal API Calls
                      ▼
-  [ Next.js API Routes (Server Runtime) ]
-    ├── /api/wallet/[address]  --> Solana Public RPC (JSON-RPC)
-    └── /api/narrate          --> Google Gemini (gemini-2.5-flash, server-side)
+  [ Next.js API Routes (Node.js Server Runtime) ]
+    ├── /api/wallet/[address]  --> Ingestion & Snapshot Pipeline
+    ├── /api/score/[address]   --> Pure Deterministic Scoring Engine (v1.0.0)
+    ├── /api/badge/[address]   --> Dynamic 440x120 ImageResponse Badge
+    └── /api/narrate          --> Google Gemini (gemini-2.5-flash, factor-driven)
+                     │
+         ┌───────────┴───────────┐
+         ▼                       ▼
+  [ Neon PostgreSQL ]     [ Upstash Redis ]
+  - Wallets & Snapshots   - Jupiter Price Cache
+  - Scored History        - Rate Limits & Locks
 ```
 
 ### Core Tenets
@@ -78,8 +86,8 @@ npm run build
 ## Roadmap
 
 - [x] **Stage 1: Stabilise (Days 1–7)**: Lockfile repair, security sanitisation, bundle surgery, address validation, CI guardrails.
-- [ ] **Stage 2: Own the Data (Weeks 2–3)**: Helius DAS ingestion, PostgreSQL snapshot persistence, Upstash Redis caching.
-- [ ] **Stage 3: Own the Number (Weeks 4–6)**: Deterministic 0–100 risk engine with Concentration, Liquidity, Composition, Quality, and Stability sub-scores.
+- [x] **Stage 2: Own the Data (Weeks 2–3)**: Helius DAS ingestion, PostgreSQL snapshot persistence, Upstash Redis caching.
+- [x] **Stage 3: Own the Number (Weeks 4–6)**: Deterministic 0–100 risk engine with Concentration, Liquidity, Composition, Quality, and Stability sub-scores, auditable math, and dynamic badges.
 - [ ] **Stage 4: Own the Return (Weeks 7–9)**: Watchlists, portfolio change alerts, Telegram / email digests.
 - [ ] **Stage 5: Own the Market (Weeks 10–12)**: Public launch, Pro tier, developer API.
 
