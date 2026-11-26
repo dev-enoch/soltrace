@@ -43,7 +43,7 @@ export async function GET(
 
       if (!wallet || wallet.snapshots.length === 0 || !wallet.snapshots[0].score) {
         const ingestRes = await ingestWallet(cleanAddress);
-        if (ingestRes.score) {
+        if (ingestRes.score && ingestRes.score.status === "scored") {
           score = ingestRes.score.total;
           band = ingestRes.score.band;
         }

@@ -486,6 +486,9 @@ async function findRecentSnapshot(
           },
         });
 
+        const recomputedScored =
+          recomputed.status === "scored" ? recomputed : null;
+
         scoreObj = {
           status: "scored",
           scoreVersion: snap.score.scoreVersion,
@@ -498,9 +501,12 @@ async function findRecentSnapshot(
             quality: snap.score.quality,
             stability: snap.score.stability,
           },
-          drivers: (snap.score.drivers as unknown as any) || recomputed.drivers,
-          factors: recomputed.factors,
-          rawInputs: recomputed.rawInputs,
+          drivers:
+            (snap.score.drivers as unknown as any) ||
+            recomputedScored?.drivers ||
+            [],
+          factors: recomputedScored?.factors || ({} as any),
+          rawInputs: recomputedScored?.rawInputs || ({} as any),
         };
       }
 

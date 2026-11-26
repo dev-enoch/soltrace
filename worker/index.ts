@@ -28,9 +28,10 @@ const ingestWorker = new Worker<IngestJobData>(
 
       await setIngestProgress(address, "scoring", "Computing deterministic risk score...");
 
-      const scoreLabel = result.score
-        ? `Score: ${result.score.total} (Band ${result.score.band})`
-        : "Portfolio ingestion complete.";
+      const scoreLabel =
+        result.score && result.score.status === "scored"
+          ? `Score: ${result.score.total} (Band ${result.score.band})`
+          : "Portfolio ingestion complete.";
       await setIngestProgress(address, "done", scoreLabel);
       return result;
     } catch (err) {

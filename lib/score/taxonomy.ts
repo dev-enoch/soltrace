@@ -9,6 +9,7 @@
  */
 
 import { WRAPPED_SOL_MINT } from "../price";
+export { WRAPPED_SOL_MINT };
 
 // 1. Stablecoin mint addresses on Solana mainnet
 export const STABLECOIN_MINTS = new Set<string>([
