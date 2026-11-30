@@ -20,6 +20,7 @@ enum RuleKind {
   NEW_LARGE_TOKEN
   VALUE_MOVE
   LIQUIDITY
+  DUST_GROWTH
 }
 
 enum Channel {
@@ -34,15 +35,17 @@ enum Plan {
 }
 
 model Wallet {
-  id          String      @id @default(cuid())
-  address     String      @unique
-  firstSeen   DateTime    @default(now())
+  id          String          @id @default(cuid())
+  address     String          @unique
+  firstSeen   DateTime        @default(now())
   lastIngest  DateTime?
-  ingestState IngestState @default(PENDING)
+  ingestState IngestState     @default(PENDING)
   ownerId     String?
-  isPublic    Boolean     @default(false)
-  user        User?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  isPublic    Boolean         @default(false)
+  user        User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   snapshots   Snapshot[]
+  watchedBy   WatchedWallet[]
+  alertRules  AlertRule[]
 
   @@index([address])
 }
@@ -106,39 +109,91 @@ model PriceHistory {
   @@index([mint, recordedAt])
 }
 
-model AlertRule {
-  id        String       @id @default(cuid())
+model MagicLinkToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model WatchedWallet {
+  id        String   @id @default(cuid())
   userId    String
   walletId  String
-  kind      RuleKind
-  threshold Float
-  channel   Channel
-  active    Boolean      @default(true)
-  lastFired DateTime?
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  events    AlertEvent[]
+  label     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet    Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, walletId])
+  @@index([userId])
+  @@index([walletId])
+}
+
+model AlertRule {
+  id            String       @id @default(cuid())
+  userId        String
+  walletId      String
+  kind          RuleKind
+  threshold     Float
+  channel       Channel
+  active        Boolean      @default(true)
+  cooldownHours Int          @default(24)
+  lastFired     DateTime?
+  lastBaseline  Float?
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet        Wallet       @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  events        AlertEvent[]
 
   @@index([userId, active])
+  @@index([walletId])
 }
 
 model AlertEvent {
-  id        String    @id @default(cuid())
-  ruleId    String
-  firedAt   DateTime  @default(now())
-  dedupeKey String    @unique
-  payload   Json
-  delivered Boolean   @default(false)
-  rule      AlertRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  id           String    @id @default(cuid())
+  ruleId       String
+  firedAt      DateTime  @default(now())
+  dedupeKey    String    @unique
+  payload      Json
+  delivered    Boolean   @default(false)
+  status       String    @default("queued") // queued, sent, failed, bounced
+  attemptCount Int       @default(0)
+  lastError    String?
+  rule         AlertRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 
   @@index([delivered])
+  @@index([status])
 }
 
 model User {
-  id         String      @id @default(cuid())
-  email      String?     @unique
-  telegram   String?
-  plan       Plan        @default(FREE)
-  createdAt  DateTime    @default(now())
-  wallets    Wallet[]
-  alertRules AlertRule[]
+  id               String          @id @default(cuid())
+  email            String?         @unique
+  telegram         String?
+  telegramChatId   String?         @unique
+  unsubscribeToken String          @default(cuid())
+  unsubscribed     Boolean         @default(false)
+  quietHoursStart  Int?            @default(22)
+  quietHoursEnd    Int?            @default(7)
+  plan             Plan            @default(FREE)
+  createdAt        DateTime        @default(now())
+  wallets          Wallet[]
+  watchedWallets   WatchedWallet[]
+  alertRules       AlertRule[]
+  sessions         Session[]
 }
