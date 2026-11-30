@@ -160,6 +160,23 @@ export async function getSessionUser(
 }
 
 /**
+ * Extracts session token from incoming HTTP Request cookie header.
+ */
+export function getSessionTokenFromRequest(request: Request): string | null {
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(new RegExp(`(?:^|; )${SESSION_COOKIE_NAME}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * Convenience helper resolving session user directly from an HTTP Request.
+ */
+export async function getUserFromRequest(request: Request): Promise<User | null> {
+  const token = getSessionTokenFromRequest(request);
+  return getSessionUser(token);
+}
+
+/**
  * Destroys a session on logout.
  */
 export async function destroySession(token: string | null | undefined): Promise<void> {
