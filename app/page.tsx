@@ -1,11 +1,13 @@
 "use client";
 
-import { SyntheticEvent, useState } from "react";
+import { SyntheticEvent, useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { isValidAddress } from "@/lib/base58";
 import About from "@/components/about";
 import Support from "@/components/support";
+import AuthModal from "@/components/auth-modal";
+import WatchlistDrawer from "@/components/watchlist-drawer";
 import {
   Shield,
   CheckCircle2,
@@ -22,9 +24,11 @@ import {
   Check,
   RefreshCw,
   Code2,
-  Info,
   X,
-  ExternalLink,
+  Bookmark,
+  BookmarkCheck,
+  User as UserIcon,
+  LogOut,
 } from "lucide-react";
 
 interface IngestHolding {
@@ -82,6 +86,13 @@ interface ScoreData {
   drivers: ScoreDriver[];
   rawInputs?: ScoreRawInputs;
   status: "scored" | "insufficient_data";
+}
+
+interface UserProfile {
+  id: string;
+  email: string | null;
+  plan: string;
+  watchedCount: number;
 }
 
 interface WalletApiResponse {
@@ -170,6 +181,155 @@ export default function Home() {
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [narration, setNarration] = useState<string | null>(null);
   const [loadingNarration, setLoadingNarration] = useState(false);
+
+  // Auth & Watchlist UI State
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    email: string | null;
+    plan: string;
+    watchedCount: number;
+  } | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showWatchlistDrawer, setShowWatchlistDrawer] = useState(false);
+  const [watchedSet, setWatchedSet] = useState<Set<string>>(new Set());
+  const [watchingCurrent, setWatchingCurrent] = useState(false);
+
+  const fetchUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
+      if (data.authenticated && data.user) {
+        setCurrentUser(data.user);
+        const wlRes = await fetch("/api/watchlist");
+        if (wlRes.ok) {
+          const wlData = await wlRes.json();
+          const addrs = new Set<string>(
+            (wlData.wallets || []).map((w: { address: string }) => w.address)
+          );
+          setWatchedSet(addrs);
+        }
+      } else {
+        setCurrentUser(null);
+        setWatchedSet(new Set());
+      }
+    } catch {
+      setCurrentUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    const init = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        const data = await res.json();
+        if (ignore) return;
+        if (data.authenticated && data.user) {
+          setCurrentUser(data.user);
+          const wlRes = await fetch("/api/watchlist");
+          if (wlRes.ok && !ignore) {
+            const wlData = await wlRes.json();
+            const addrs = new Set<string>(
+              (wlData.wallets || []).map((w: { address: string }) => w.address)
+            );
+            setWatchedSet(addrs);
+          }
+        } else {
+          setCurrentUser(null);
+          setWatchedSet(new Set());
+        }
+      } catch {
+        if (!ignore) {
+          setCurrentUser(null);
+        }
+      }
+    };
+    void init();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setCurrentUser(null);
+      setWatchedSet(new Set());
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleWatchCurrent = async () => {
+    if (!currentUser) {
+      setShowAuthModal(true);
+      return;
+    }
+    if (!result) return;
+
+    const isWatched = watchedSet.has(result.address);
+    setWatchingCurrent(true);
+
+    try {
+      if (isWatched) {
+        const res = await fetch(
+          `/api/watchlist/${encodeURIComponent(result.address)}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setWatchedSet((prev) => {
+            const next = new Set(prev);
+            next.delete(result.address);
+            return next;
+          });
+          setCurrentUser((prev) =>
+            prev
+              ? { ...prev, watchedCount: Math.max(0, prev.watchedCount - 1) }
+              : null
+          );
+        }
+      } else {
+        const res = await fetch("/api/watchlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address: result.address }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setWatchedSet((prev) => new Set(prev).add(result.address));
+          setCurrentUser((prev) =>
+            prev ? { ...prev, watchedCount: prev.watchedCount + 1 } : null
+          );
+        } else {
+          setError(data.error || "Failed to add wallet to watchlist.");
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setWatchingCurrent(false);
+    }
+  };
+
+  const handleSelectFromWatchlist = (addr: string) => {
+    setWallet(addr);
+    const queryUrl = `/api/wallet/${encodeURIComponent(addr)}`;
+    setLoading(true);
+    setError("");
+    setNarration(null);
+    fetch(queryUrl)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) throw new Error(data.error);
+        setResult(data);
+        if (data.score && data.scoreStatus === "scored") {
+          fetchNarration(addr, data.score);
+        }
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  };
+
 
   const analyzeData = async (event?: SyntheticEvent, force = false) => {
     if (event) event.preventDefault();
@@ -310,7 +470,48 @@ export default function Home() {
           </span>
         </Link>
         <nav aria-label="Main Navigation">
-          <ul className="flex space-x-2 md:space-x-4 items-center">
+          <ul className="flex space-x-2 md:space-x-3 items-center">
+            <li>
+              <button
+                type="button"
+                onClick={() => setShowWatchlistDrawer(true)}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-purple-900/80 hover:bg-purple-800 border border-purple-700/70 text-purple-200 hover:text-white flex items-center gap-1.5 transition-colors"
+              >
+                <Bookmark className="h-3.5 w-3.5 text-purple-300" />
+                <span>Watchlist</span>
+                {currentUser && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-purple-700 text-[10px] text-white font-mono">
+                    {currentUser.watchedCount}
+                  </span>
+                )}
+              </button>
+            </li>
+            {currentUser ? (
+              <li className="flex items-center gap-1.5">
+                <span className="text-xs text-purple-300 hidden md:inline max-w-[120px] truncate font-mono">
+                  {currentUser.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="p-1.5 rounded-lg text-purple-400 hover:text-white hover:bg-purple-900/60 transition-colors"
+                  title="Sign Out"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ) : (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setShowAuthModal(true)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white flex items-center gap-1.5 transition-colors"
+                >
+                  <UserIcon className="h-3.5 w-3.5" />
+                  Sign In
+                </button>
+              </li>
+            )}
             <li>
               <About />
             </li>
@@ -1101,6 +1302,26 @@ export default function Home() {
           </p>
         </footer>
       </main>
+
+      {/* Auth & Watchlist Modals / Drawers */}
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={() => {
+          fetchUser();
+        }}
+      />
+
+      <WatchlistDrawer
+        isOpen={showWatchlistDrawer}
+        onClose={() => setShowWatchlistDrawer(false)}
+        currentUser={currentUser}
+        onSelectWallet={handleSelectFromWatchlist}
+        onRequireAuth={() => {
+          setShowWatchlistDrawer(false);
+          setShowAuthModal(true);
+        }}
+      />
     </>
   );
 }
