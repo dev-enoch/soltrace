@@ -4,6 +4,7 @@ import { ingestWallet } from "../lib/ingest";
 import { getPrices } from "../lib/price";
 import { logger } from "../lib/logger";
 import { DeliveryJobData, processAlertDelivery } from "../lib/alerts/delivery";
+import { runWatchlistSchedulerCycle } from "../lib/alerts/scheduler";
 
 const connection = getIORedisConnection();
 
@@ -88,9 +89,26 @@ const deliveryWorker = new Worker<DeliveryJobData>(
   }
 );
 
+// 5. Watchlist Cadence Scheduler (Checks every 2 minutes for due wallets)
+const SCHEDULER_INTERVAL_MS = 2 * 60 * 1000;
+let schedulerRunning = false;
+
+const schedulerTimer = setInterval(async () => {
+  if (schedulerRunning) return;
+  schedulerRunning = true;
+  try {
+    await runWatchlistSchedulerCycle();
+  } catch (err) {
+    logger.error("[worker:scheduler] Cycle error:", err);
+  } finally {
+    schedulerRunning = false;
+  }
+}, SCHEDULER_INTERVAL_MS);
+
 // Graceful shutdown handling
 async function shutdown(signal: string) {
   logger.info(`[worker] Received ${signal}. Draining queues and closing gracefully...`);
+  clearInterval(schedulerTimer);
   await Promise.all([
     ingestWorker.close(),
     priceWorker.close(),
