@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Bookmark,
   Plus,
@@ -33,11 +33,18 @@ interface WatchlistDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectWallet: (address: string) => void;
-  onOpenAuth: () => void;
-  user: {
+  onOpenAuth?: () => void;
+  onRequireAuth?: () => void;
+  user?: {
     id: string;
     email?: string | null;
-    plan: "FREE" | "PRO" | "TEAM";
+    plan: string;
+    watchedCount: number;
+  } | null;
+  currentUser?: {
+    id: string;
+    email?: string | null;
+    plan: string;
     watchedCount: number;
   } | null;
   currentAnalyzedAddress?: string;
@@ -56,9 +63,13 @@ export default function WatchlistDrawer({
   onClose,
   onSelectWallet,
   onOpenAuth,
+  onRequireAuth,
   user,
+  currentUser,
   currentAnalyzedAddress,
 }: WatchlistDrawerProps) {
+  const activeUser = user || currentUser || null;
+  const triggerAuth = onOpenAuth || onRequireAuth || (() => {});
   const [wallets, setWallets] = useState<WatchedWalletItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +79,7 @@ export default function WatchlistDrawer({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchWatchlist = useCallback(async () => {
-    if (!user) return;
+    if (!activeUser) return;
     setLoading(true);
     setError("");
     try {
@@ -84,10 +95,10 @@ export default function WatchlistDrawer({
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [activeUser]);
 
   useEffect(() => {
-    if (!isOpen || !user) return;
+    if (!isOpen || !activeUser) return;
     let ignore = false;
     fetch("/api/watchlist")
       .then((res) => {
@@ -110,7 +121,7 @@ export default function WatchlistDrawer({
     return () => {
       ignore = true;
     };
-  }, [isOpen, user]);
+  }, [isOpen, activeUser]);
 
   if (!isOpen) return null;
 
@@ -166,7 +177,7 @@ export default function WatchlistDrawer({
   };
 
   const isFreeLimitReached =
-    user?.plan === "FREE" && (wallets.length >= 3 || user.watchedCount >= 3);
+    activeUser?.plan === "FREE" && (wallets.length >= 3 || activeUser.watchedCount >= 3);
 
   const isCurrentWatched =
     currentAnalyzedAddress &&
@@ -191,7 +202,7 @@ export default function WatchlistDrawer({
         </div>
 
         {/* Auth Check */}
-        {!user ? (
+        {!activeUser ? (
           <div className="p-6 bg-purple-900/30 border border-purple-700/50 rounded-2xl flex flex-col items-center text-center gap-4 my-auto">
             <div className="h-12 w-12 rounded-full bg-purple-800 flex items-center justify-center text-purple-300">
               <Lock className="h-6 w-6" />
@@ -208,7 +219,7 @@ export default function WatchlistDrawer({
               type="button"
               onClick={() => {
                 onClose();
-                onOpenAuth();
+                triggerAuth();
               }}
               className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded-xl text-sm transition-colors shadow-lg"
             >
@@ -221,18 +232,18 @@ export default function WatchlistDrawer({
             <div className="flex items-center justify-between p-3 bg-purple-900/40 border border-purple-800/80 rounded-xl text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-purple-200">
-                  {user.email}
+                  {activeUser.email}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
-                    user.plan === "PRO"
+                    activeUser.plan === "PRO"
                       ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                       : "bg-purple-800 text-purple-300 border-purple-600"
                   }`}
                 >
-                  {user.plan === "PRO" ? "PRO: Unlimited" : `FREE (${wallets.length}/3)`}
+                  {activeUser.plan === "PRO" ? "PRO: Unlimited" : `FREE (${wallets.length}/3)`}
                 </span>
               </div>
             </div>
@@ -320,7 +331,7 @@ export default function WatchlistDrawer({
               <div className="text-xs font-bold uppercase tracking-wider text-purple-300 flex justify-between">
                 <span>Watched Wallets ({wallets.length})</span>
                 <span className="text-[11px] text-purple-400 font-normal">
-                  Refreshed every {user.plan === "PRO" ? "10m" : "60m"}
+                  Refreshed every {activeUser.plan === "PRO" ? "10m" : "60m"}
                 </span>
               </div>
 
