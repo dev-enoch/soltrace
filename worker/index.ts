@@ -3,6 +3,7 @@ import { getIORedisConnection, IngestJobData, PriceJobData, AlertJobData, setIng
 import { ingestWallet } from "../lib/ingest";
 import { getPrices } from "../lib/price";
 import { logger } from "../lib/logger";
+import { DeliveryJobData, processAlertDelivery } from "../lib/alerts/delivery";
 
 const connection = getIORedisConnection();
 
@@ -66,12 +67,24 @@ const alertWorker = new Worker<AlertJobData>(
   async (job: Job<AlertJobData>) => {
     const { walletId, ruleId } = job.data;
     logger.info(`[worker:alert] Evaluating alert rule ${ruleId} for wallet ${walletId}`);
-    // Alert delivery scheduled for Stage 4
     return { delivered: false, stage: "Stage 4: Alerts" };
   },
   {
     connection,
     concurrency: 2, // Concurrency 2 per spec
+  }
+);
+
+// 4. Delivery Worker (Concurrency: 2 per spec, rate-limited delivery)
+const deliveryWorker = new Worker<DeliveryJobData>(
+  "delivery",
+  async (job: Job<DeliveryJobData>) => {
+    logger.info(`[worker:delivery] Delivering alert ${job.data.alertEventId} via ${job.data.channel} (attempt ${job.attemptsMade + 1})`);
+    return await processAlertDelivery(job.data, job.attemptsMade + 1);
+  },
+  {
+    connection,
+    concurrency: 2,
   }
 );
 
@@ -82,6 +95,7 @@ async function shutdown(signal: string) {
     ingestWorker.close(),
     priceWorker.close(),
     alertWorker.close(),
+    deliveryWorker.close(),
   ]);
   logger.info("[worker] Worker stopped cleanly.");
   process.exit(0);
@@ -90,4 +104,4 @@ async function shutdown(signal: string) {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-logger.info("[worker] All workers online (ingest: 4, price: 8, alert: 2). Listening for jobs.");
+logger.info("[worker] All workers online (ingest: 4, price: 8, alert: 2, delivery: 2). Listening for jobs.");
