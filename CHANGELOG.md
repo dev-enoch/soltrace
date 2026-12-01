@@ -2,6 +2,23 @@
 
 All notable changes to Soltrace are documented in this file.
 
+## [0.5.0] - 2026-12-01 (Stage 4: Own the Return)
+
+### Authentication & Watchlist System
+- **Passwordless Auth (`lib/auth.ts`)**: Implemented single-use, 15-minute SHA-256 hashed magic link tokens (`/api/auth/magic-link`, `/api/auth/verify`), 30-day PostgreSQL sessions stored in `httpOnly` cookies (`/api/auth/me`, `/api/auth/logout`), and Telegram chat linking.
+- **Watchlist API (`lib/watchlist.ts`)**: Added `/api/watchlist` and `/api/watchlist/:id` with score delta calculation across snapshots and Free tier 3-wallet limit vs Pro unlimited access.
+- **Watchlist & Auth UI (`components/auth-modal.tsx`, `components/watchlist-drawer.tsx`, `app/page.tsx`)**: Added navigation bar Watchlist drawer trigger, sign-in modal, and Score Hero "+ Watch" / "Watching" controls.
+
+### Alert Rule Engine, Transports & Scheduler
+- **Pure Evaluator (`lib/alerts/evaluator.ts`)**: Implemented deterministic evaluation across 6 triggers (`SCORE_DROP`, `CONCENTRATION`, `NEW_LARGE_TOKEN`, `VALUE_MOVE`, `LIQUIDITY`, `DUST_GROWTH`) with `sha256(ruleId:factor:YYYY-MM-DD)` deduplication, hysteresis margins, cooldown enforcement, and quiet-hours suppression for non-critical alerts.
+- **Alert Rules & History APIs (`lib/alerts/rules.ts`)**: Added `/api/alerts/rules`, `/api/alerts/rules/:id`, and `/api/alerts/history` with threshold validation and channel checks.
+- **Delivery Queue & Transports (`lib/alerts/delivery.ts`)**: Added BullMQ `delivery` queue with concurrency 2, hourly rate limiting (5 alerts/hour), Resend single-column HTML emails, and Telegram webhook bot (`/api/telegram/webhook` supporting `/start`, `/score`, `/watch`, `/alerts`, `/mute`, `/stop`).
+- **Background Cadence Scheduler (`lib/alerts/scheduler.ts`, `worker/index.ts`)**: Automated watched wallet refreshes every 60 minutes (Free) / 10 minutes (Pro) with snapshot diff evaluation and delivery enqueueing.
+
+### Weekly Digest & Privacy Controls
+- **Monday Weekly Digest (`lib/alerts/digest.ts`)**: Generates concise Monday 08:00 UTC portfolio digests (<40KB, <200 words) with score delta, cohort average comparison, top 3 money moves, and 1 actionable tip.
+- **1-Click Unsubscribe & Account Deletion**: Added `/api/unsubscribe` (no login required) and `/api/user/delete` (cascading account deletion + session cookie clear).
+
 ## [0.4.0] - 2026-11-26 (Stage 3: Own the Number)
 
 ### Deterministic Risk Engine v1.0.0
