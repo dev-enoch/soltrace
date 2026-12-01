@@ -1,0 +1,35 @@
+name: Free Serverless Scheduler Tick
+
+on:
+  schedule:
+    # Runs every 15 minutes at $0/mo on public repos (and free minutes quota on private)
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    name: Trigger Watchlist & Digest Scheduler
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invoke /api/cron/tick
+        env:
+          SOLTRACE_APP_URL: ${{ secrets.SOLTRACE_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SOLTRACE_APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "SOLTRACE_APP_URL or CRON_SECRET not set; skipping serverless cron tick."
+            exit 0
+          fi
+
+          URL="${SOLTRACE_APP_URL%/}/api/cron/tick"
+          HTTP_CODE=$(curl -sS -o /tmp/cron_resp.json -w "%{http_code}" \
+            -X POST "$URL" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json")
+
+          cat /tmp/cron_resp.json
+          echo ""
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Cron tick failed with HTTP $HTTP_CODE"
+            exit 1
+          fi

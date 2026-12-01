@@ -1,0 +1,15 @@
+# Fly.io Background Worker (~$1.94/mo shared-cpu-1x 256MB always-on)
+# Ideal cheapest companion for a $0/mo Vercel Hobby frontend!
+app = "soltrace-worker"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.worker"
+
+[env]
+  NODE_ENV = "production"
+  NODE_OPTIONS = "--max-old-space-size=200"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

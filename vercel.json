@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["iad1"],
+  "buildCommand": "npx prisma generate && npm run build",
+  "functions": {
+    "app/api/wallet/[address]/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/score/[address]/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/narrate/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/cron/tick/route.ts": {
+      "maxDuration": 60
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

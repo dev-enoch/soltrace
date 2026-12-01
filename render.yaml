@@ -1,0 +1,62 @@
+# Render Blueprint (Uses external Neon Postgres + Upstash Redis free tiers to minimize cost)
+services:
+  - type: web
+    name: soltrace-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free # Upgrade to 'starter' ($7/mo) to prevent 15-min cold-sleep
+    region: virginia
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: HELIUS_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+
+  - type: worker
+    name: soltrace-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile.worker
+    plan: starter # $7/mo (or use /api/cron/tick on GitHub Actions for $0/mo instead)
+    region: virginia
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: HELIUS_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: APP_URL
+        sync: false
