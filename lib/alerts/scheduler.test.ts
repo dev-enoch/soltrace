@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import {
   runWatchlistSchedulerCycle,
@@ -6,8 +6,24 @@ import {
   CADENCE_MINUTES_PRO,
 } from "./scheduler";
 
+vi.mock("@/lib/ingest", () => ({
+  ingestWallet: vi.fn(async (address: string) => {
+    await prisma.wallet.updateMany({
+      where: { address },
+      data: { lastIngest: new Date() },
+    });
+    return {
+      address,
+      cached: false,
+      snapshot: null,
+      score: null,
+      scoreStatus: "insufficient_data",
+    };
+  }),
+}));
+
 describe("Background Watchlist Scheduler Worker", () => {
-  const dummyWallet = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  const dummyWallet = "11111111111111111111111111111111";
   let testUserId: string;
   let testWalletId: string;
   let watchedWalletId: string;
@@ -61,22 +77,23 @@ describe("Background Watchlist Scheduler Worker", () => {
   });
 
   it("discovers due wallets based on cadence and runs scheduler cycle", async () => {
-    const result = await runWatchlistSchedulerCycle();
+    const result = await runWatchlistSchedulerCycle({ userId: testUserId });
 
     expect(result).toBeDefined();
-    expect(result.dueWalletsCount).toBeGreaterThanOrEqual(1);
-    expect(Array.isArray(result.errors)).toBe(true);
+    expect(result.dueWalletsCount).toBe(1);
+    expect(result.refreshedWalletsCount).toBe(1);
+    expect(result.errors).toHaveLength(0);
   });
 
   it("skips wallets that were refreshed recently", async () => {
-    // Update wallet.lastIngest to now
     await prisma.wallet.update({
       where: { id: testWalletId },
       data: { lastIngest: new Date() },
     });
 
-    const result = await runWatchlistSchedulerCycle();
-    // Since lastIngest was just updated to now, dummyWallet should not be due
+    const result = await runWatchlistSchedulerCycle({ userId: testUserId });
+    expect(result.dueWalletsCount).toBe(0);
+    expect(result.refreshedWalletsCount).toBe(0);
     expect(result.errors).toHaveLength(0);
   });
 });

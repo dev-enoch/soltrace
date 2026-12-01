@@ -31,6 +31,7 @@ export interface SchedulerCycleResult {
 export async function runWatchlistSchedulerCycle(options?: {
   now?: Date;
   forceAll?: boolean;
+  userId?: string;
 }): Promise<SchedulerCycleResult> {
   const now = options?.now ?? new Date();
   const errors: Array<{ address: string; error: string }> = [];
@@ -42,6 +43,7 @@ export async function runWatchlistSchedulerCycle(options?: {
 
   // 1. Group watched wallets by walletId to determine effective cadence
   const watchedWallets = await prisma.watchedWallet.findMany({
+    where: options?.userId ? { userId: options.userId } : undefined,
     include: {
       user: {
         select: {
