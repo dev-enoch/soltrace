@@ -1,10 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextConfig = {
-  /* config options here */
-  // experimental: {
-  //   serverComponentsExternalPackages: ["mongoose"],
-  // },
+  ...(process.env.NEXT_STANDALONE === "true" ? { output: "standalone" } : {}),
   images: {
     remotePatterns: [
       {
