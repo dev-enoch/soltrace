@@ -22,7 +22,8 @@ A portfolio risk terminal for Solana wallets. Soltrace provides deterministic ri
     ├── /api/watchlist/*       --> Watched Wallets & Score Deltas
     ├── /api/alerts/*          --> 6-Trigger Rule Config & Delivery History
     ├── /api/telegram/webhook  --> Telegram Bot (/start, /score, /watch, /alerts, /mute, /stop)
-    └── /api/unsubscribe       --> 1-Click Notification Opt-Out
+    ├── /api/unsubscribe       --> 1-Click Notification Opt-Out
+    └── /api/cron/tick         --> Serverless Watchlist & Digest Trigger ($0/mo cron)
                      │
          ┌───────────┴───────────┐
          ▼                       ▼
@@ -101,6 +102,15 @@ npm run build
 - [x] **Stage 3: Own the Number (Weeks 4–6)**: Deterministic 0–100 risk engine with Concentration, Liquidity, Composition, Quality, and Stability sub-scores, auditable math, and dynamic badges.
 - [x] **Stage 4: Own the Return (Weeks 7–9)**: Passwordless auth, watchlists with score deltas, 6-rule alert engine, Telegram/Resend delivery, cadence scheduler, weekly digests, and 1-click unsubscribe.
 - [ ] **Stage 5: Own the Market (Weeks 10–12)**: Public launch, Pro tier, developer API.
+
+---
+
+## Deployment & DevOps
+
+See the complete guide in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** covering:
+- **\$0/month Managed Free Stack**: Vercel Hobby + Neon Free + Upstash Free + Resend Free + GitHub Actions/cron-job.org hitting `/api/cron/tick`.
+- **\$2–\$4/month Hybrid Managed**: Vercel Hobby + Fly.io `256MB` Worker (`fly.worker.toml`) or Render Blueprint (`render.yaml`).
+- **\$1–\$4/month Self-Hosted VPS**: Single-server Docker Compose (`docker-compose.prod.yml`) with Caddy auto-HTTPS, PostgreSQL 16, Redis 7, and automated GHCR CI/CD.
 
 ---
 

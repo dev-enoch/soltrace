@@ -288,3 +288,13 @@ Receives Telegram Bot API updates supporting `/start [linkToken]`, `/score <addr
 ### `GET /api/unsubscribe?token=<unsubscribeToken>` (also `POST`)
 1-click unsubscribe without requiring login. Marks `User.unsubscribed = true` and suppresses all alert notifications and Monday weekly digests.
 
+---
+
+## 10. Serverless Scheduler Cron Endpoint
+
+### `POST /api/cron/tick` (also `GET`)
+Triggers `runWatchlistSchedulerCycle()` and Monday 08:00 UTC `runWeeklyDigestCycle()` without a persistent BullMQ worker container (enabling \$0/mo serverless deployments).
+
+- **Authentication**: Requires `Authorization: Bearer <CRON_SECRET>` or `x-cron-secret: <CRON_SECRET>`.
+- **Query Parameters**: `?forceDigest=true` forces weekly digest evaluation outside the Monday 08:00 UTC window.
+
