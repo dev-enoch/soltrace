@@ -1,0 +1,25 @@
+# Git & workspace noise
+.git
+.github
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Build & dependencies
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Docs & recovery archives
+Soltrace Recovery Plan*
+*.md
+!README.md
+docs
+tests
+**/*.test.ts
+**/*.test.tsx
