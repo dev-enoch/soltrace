@@ -12,6 +12,7 @@ describe("Alert Delivery Queue & Transports", () => {
     userId: "dummy-user",
     walletId: "dummy-wallet",
     walletAddress: dummyWallet,
+    ruleKind: "SCORE_DROP",
     kind: "SCORE_DROP",
     channel: "EMAIL",
     factor: "score_drop",
@@ -19,8 +20,15 @@ describe("Alert Delivery Queue & Transports", () => {
     title: "Soltrace Risk Score Dropped (-12 pts)",
     message: "Wallet risk score declined from 75 to 63.",
     dedupeKey: `dedupe-${Date.now()}`,
+    inQuietHours: false,
+    suppressedQuietHours: false,
     newBaseline: 63,
-    metadata: { drop: 12 },
+    metadata: {
+      walletAddress: dummyWallet,
+      currentValue: 63,
+      threshold: 8,
+      drop: 12,
+    },
   };
 
   let testUserId: string;

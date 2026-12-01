@@ -5,7 +5,9 @@ import { ingestWallet } from "@/lib/ingest";
 import { addWalletToWatchlist } from "@/lib/watchlist";
 
 const botToken = process.env.TELEGRAM_BOT_TOKEN;
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://soltrace.io";
+const appUrl =
+  process.env.APP_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://soltrace.io");
 
 export interface SendTelegramAlertParams {
   chatId: string;

@@ -1,10 +1,10 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ingestWallet } from "@/lib/ingest";
 import {
   evaluateAlertRules,
   AlertRuleInput,
   WalletSnapshotInput,
-  HoldingSnapshot,
 } from "./evaluator";
 import { enqueueAlertDelivery } from "./delivery";
 import { logger } from "@/lib/logger";
@@ -264,7 +264,7 @@ export async function runWatchlistSchedulerCycle(options?: {
                   message: alert.message,
                   factor: alert.factor,
                   severity: alert.severity,
-                  metadata: alert.metadata,
+                  metadata: alert.metadata as Prisma.InputJsonValue,
                 },
               },
             });

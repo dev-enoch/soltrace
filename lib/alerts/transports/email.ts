@@ -4,7 +4,9 @@ import { TriggeredAlert } from "../evaluator";
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
 const fromEmail = process.env.ALERT_FROM_EMAIL || "Soltrace Alerts <alerts@soltrace.io>";
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://soltrace.io";
+const appUrl =
+  process.env.APP_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://soltrace.io");
 
 export interface SendAlertEmailParams {
   to: string;

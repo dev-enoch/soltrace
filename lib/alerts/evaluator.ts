@@ -75,6 +75,9 @@ export interface UserAlertContext {
 
 export interface TriggeredAlert {
   ruleId: string;
+  userId?: string;
+  walletId?: string;
+  walletAddress: string;
   ruleKind: RuleKind;
   kind: RuleKind; // Alias for ruleKind
   channel: Channel;
@@ -228,6 +231,9 @@ export function evaluateAlertRules(
 
           triggeredAlerts.push({
             ruleId: rule.id,
+            userId: rule.userId,
+            walletId: rule.walletId,
+            walletAddress: rawAddr,
             ruleKind: "SCORE_DROP",
             kind: "SCORE_DROP",
             channel: rule.channel,
@@ -291,6 +297,9 @@ export function evaluateAlertRules(
 
           triggeredAlerts.push({
             ruleId: rule.id,
+            userId: rule.userId,
+            walletId: rule.walletId,
+            walletAddress: rawAddr,
             ruleKind: "CONCENTRATION",
             kind: "CONCENTRATION",
             channel: rule.channel,
@@ -336,6 +345,9 @@ export function evaluateAlertRules(
 
               triggeredAlerts.push({
                 ruleId: rule.id,
+                userId: rule.userId,
+                walletId: rule.walletId,
+                walletAddress: rawAddr,
                 ruleKind: "NEW_LARGE_TOKEN",
                 kind: "NEW_LARGE_TOKEN",
                 channel: rule.channel,
@@ -381,6 +393,9 @@ export function evaluateAlertRules(
 
           triggeredAlerts.push({
             ruleId: rule.id,
+            userId: rule.userId,
+            walletId: rule.walletId,
+            walletAddress: rawAddr,
             ruleKind: "VALUE_MOVE",
             kind: "VALUE_MOVE",
             channel: rule.channel,
@@ -411,6 +426,9 @@ export function evaluateAlertRules(
           const dedupeKey = generateDedupeKey(rule.id, "LIQUIDITY_SCORE", now);
           triggeredAlerts.push({
             ruleId: rule.id,
+            userId: rule.userId,
+            walletId: rule.walletId,
+            walletAddress: rawAddr,
             ruleKind: "LIQUIDITY",
             kind: "LIQUIDITY",
             channel: rule.channel,
@@ -446,6 +464,9 @@ export function evaluateAlertRules(
 
               triggeredAlerts.push({
                 ruleId: rule.id,
+                userId: rule.userId,
+                walletId: rule.walletId,
+                walletAddress: rawAddr,
                 ruleKind: "LIQUIDITY",
                 kind: "LIQUIDITY",
                 channel: rule.channel,
@@ -484,6 +505,9 @@ export function evaluateAlertRules(
           const dedupeKey = generateDedupeKey(rule.id, "DUST_GROWTH", now);
           triggeredAlerts.push({
             ruleId: rule.id,
+            userId: rule.userId,
+            walletId: rule.walletId,
+            walletAddress: rawAddr,
             ruleKind: "DUST_GROWTH",
             kind: "DUST_GROWTH",
             channel: rule.channel,
