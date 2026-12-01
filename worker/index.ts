@@ -5,6 +5,7 @@ import { getPrices } from "../lib/price";
 import { logger } from "../lib/logger";
 import { DeliveryJobData, processAlertDelivery } from "../lib/alerts/delivery";
 import { runWatchlistSchedulerCycle } from "../lib/alerts/scheduler";
+import { isMondayDigestWindow, runWeeklyDigestCycle } from "../lib/alerts/digest";
 
 const connection = getIORedisConnection();
 
@@ -98,6 +99,10 @@ const schedulerTimer = setInterval(async () => {
   schedulerRunning = true;
   try {
     await runWatchlistSchedulerCycle();
+    const now = new Date();
+    if (isMondayDigestWindow(now)) {
+      await runWeeklyDigestCycle(now);
+    }
   } catch (err) {
     logger.error("[worker:scheduler] Cycle error:", err);
   } finally {
